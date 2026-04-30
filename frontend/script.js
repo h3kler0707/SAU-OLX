@@ -1,136 +1,62 @@
-let listings = [
-    {
-        id: 1,
-        title: "iPhone 13 Pro",
-        price: 899,
-        description: "Excellent condition, comes with charger and original box",
-        image: "https://via.placeholder.com/300x200?text=iPhone+13+Pro"
-    },
-    {
-        id: 2,
-        title: "Wooden Dining Table",
-        price: 450,
-        description: "Beautiful oak wood dining table, seats 6 people",
-        image: "https://via.placeholder.com/300x200?text=Dining+Table"
-    },
-    {
-        id: 3,
-        title: "Honda Civic 2019",
-        price: 15000,
-        description: "Well maintained, low mileage, no accidents",
-        image: "https://via.placeholder.com/300x200?text=Honda+Civic"
-    },
-    {
-        id: 4,
-        title: "Designer Handbag",
-        price: 250,
-        description: "Authentic designer bag, barely used",
-        image: "https://via.placeholder.com/300x200?text=Handbag"
-    },
-    {
-        id: 5,
-        title: "The Great Gatsby",
-        price: 15,
-        description: "Classic literature, hardcover edition",
-        image: "https://via.placeholder.com/300x200?text=Great+Gatsby"
-    },
-    {
-        id: 6,
-        title: "Mountain Bike",
-        price: 600,
-        description: "Trek brand mountain bike, perfect condition",
-        image: "https://via.placeholder.com/300x200?text=Mountain+Bike"
-    },
-    {
-        id: 7,
-        title: "MacBook Pro 16\"",
-        price: 1800,
-        description: "2021 model, M1 Pro, 16GB RAM, 512GB SSD",
-        image: "https://via.placeholder.com/300x200?text=MacBook+Pro"
-    },
-    {
-        id: 8,
-        title: "Office Chair",
-        price: 180,
-        description: "Ergonomic office chair with lumbar support",
-        image: "https://via.placeholder.com/300x200?text=Office+Chair"
-    }
-];
+const API_BASE = "http://127.0.0.1:8000";
 
-// User listings (stored locally)
-let userListings = [];
+let listings = [];
 
 // Initialize the page
 document.addEventListener('DOMContentLoaded', function() {
-    loadListings();
+    fetchListings();
     setupEventListeners();
-    loadUserListings();
 });
 
-// Setup event listeners
-function setupEventListeners() {
-    // Sell button
-    document.getElementById('sellBtn').addEventListener('click', openSellModal);
+// ---------------- FETCH LISTINGS ---------------- //
 
-    // Account button
+async function fetchListings() {
+    try {
+        const res = await fetch(`${API_BASE}/listings`);
+        listings = await res.json();
+
+        displayListings(listings);
+    } catch (err) {
+        console.error("Error fetching listings:", err);
+    }
+}
+
+// ---------------- EVENT LISTENERS ---------------- //
+
+function setupEventListeners() {
+    document.getElementById('sellBtn').addEventListener('click', openSellModal);
     document.getElementById('accountBtn').addEventListener('click', openAccountModal);
 
-    // Modal close buttons
     const modals = document.querySelectorAll('.modal');
     modals.forEach(modal => {
         const closeBtn = modal.querySelector('.close');
         if (closeBtn) {
-            closeBtn.addEventListener('click', function() {
-                modal.style.display = 'none';
-            });
+            closeBtn.addEventListener('click', () => modal.style.display = 'none');
         }
     });
 
-    // Close modal when clicking outside
     window.addEventListener('click', function(e) {
         modals.forEach(modal => {
-            if (e.target === modal) {
-                modal.style.display = 'none';
-            }
+            if (e.target === modal) modal.style.display = 'none';
         });
     });
 
-    // Sell form submission
-    const sellForm = document.getElementById('sellForm');
-    if (sellForm) {
-        sellForm.addEventListener('submit', handleSellFormSubmit);
-    }
+    document.getElementById('sellForm').addEventListener('submit', handleSellFormSubmit);
 
-    // Price range input
     const priceRange = document.getElementById('priceRange');
-    if (priceRange) {
-        priceRange.addEventListener('input', function() {
-            document.getElementById('priceValue').textContent = `$0 - $${this.value}`;
-        });
-    }
+    priceRange.addEventListener('input', function() {
+        document.getElementById('priceValue').textContent = `$0 - $${this.value}`;
+    });
 
-    // Search functionality
-    const searchBtn = document.querySelector('.search-btn');
-    if (searchBtn) {
-        searchBtn.addEventListener('click', performSearch);
-    }
+    document.querySelector('.search-btn').addEventListener('click', performSearch);
 
-    const searchInput = document.getElementById('searchInput');
-    if (searchInput) {
-        searchInput.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                performSearch();
-            }
-        });
-    }
+    document.getElementById('searchInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') performSearch();
+    });
 }
 
-// Load and display listings
-function loadListings() {
-    displayListings(listings);
-}
+// ---------------- DISPLAY ---------------- //
 
-// Display listings
 function displayListings(itemsToDisplay) {
     const container = document.getElementById('listingsContainer');
     const noResults = document.getElementById('noResults');
@@ -150,14 +76,13 @@ function displayListings(itemsToDisplay) {
     });
 }
 
-// Create listing card element
 function createListingCard(item) {
     const card = document.createElement('div');
     card.className = 'listing-card';
     card.onclick = () => viewListingDetails(item);
 
     card.innerHTML = `
-        <img src="${item.image}" alt="${item.title}" class="listing-image" onerror="this.src='https://via.placeholder.com/300x200?text=No+Image'">
+        <img src="${item.image_url || 'https://via.placeholder.com/300x200?text=No+Image'}" class="listing-image">
         <div class="listing-content">
             <h3 class="listing-title">${item.title}</h3>
             <p class="listing-description">${item.description}</p>
@@ -170,7 +95,6 @@ function createListingCard(item) {
     return card;
 }
 
-// View listing details
 function viewListingDetails(item) {
     alert(`
 Item: ${item.title}
@@ -179,20 +103,15 @@ Description: ${item.description}
     `);
 }
 
-// Apply filters
+// ---------------- FILTERS ---------------- //
+
 function applyFilters() {
     const maxPrice = parseInt(document.getElementById('priceRange').value);
 
-    const filtered = listings.filter(item => {
-        const priceMatch = item.price <= maxPrice;
-        return priceMatch;
-    });
-
+    const filtered = listings.filter(item => item.price <= maxPrice);
     displayListings(filtered);
 }
 
-
-// Reset filters
 function resetFilters() {
     document.getElementById('priceRange').value = 100000;
     document.getElementById('priceValue').textContent = '$0 - $100000';
@@ -200,95 +119,65 @@ function resetFilters() {
     displayListings(listings);
 }
 
-// Perform search
 function performSearch() {
     const searchTerm = document.getElementById('searchInput').value.toLowerCase();
     const maxPrice = parseInt(document.getElementById('priceRange').value);
 
-    if (searchTerm.trim() === '') {
-        applyFilters();
-        return;
-    }
-
     const filtered = listings.filter(item => {
-        const searchMatch = item.title.toLowerCase().includes(searchTerm) ||
-                          item.description.toLowerCase().includes(searchTerm);
-        const priceMatch = item.price <= maxPrice;
+        const searchMatch =
+            item.title.toLowerCase().includes(searchTerm) ||
+            item.description.toLowerCase().includes(searchTerm);
 
-        return searchMatch && priceMatch;
+        return searchMatch && item.price <= maxPrice;
     });
 
     displayListings(filtered);
 }
 
-// Open sell modal
+// ---------------- MODALS ---------------- //
+
 function openSellModal() {
     document.getElementById('sellModal').style.display = 'block';
     document.getElementById('sellForm').reset();
 }
 
-// Open account modal
 function openAccountModal() {
     document.getElementById('accountModal').style.display = 'block';
-    displayUserListings();
 }
 
-// Handle sell form submission
-function handleSellFormSubmit(e) {
+// ---------------- POST LISTING ---------------- //
+
+async function handleSellFormSubmit(e) {
     e.preventDefault();
 
     const newListing = {
-        id: listings.length + userListings.length + 1,
         title: document.getElementById('itemTitle').value,
-        price: parseInt(document.getElementById('itemPrice').value),
+        price: parseFloat(document.getElementById('itemPrice').value),
         description: document.getElementById('itemDescription').value,
-        image: document.getElementById('itemImage').value || 'https://via.placeholder.com/300x200?text=No+Image'
+        image_url: document.getElementById('itemImage').value
     };
 
-    // Add to user listings
-    userListings.push(newListing);
-    
-    // Also add to main listings to show in feed
-    listings.unshift(newListing);
+    try {
+        const res = await fetch(`${API_BASE}/listings`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(newListing)
+        });
 
-    // Save to localStorage
-    saveUserListings();
+        if (!res.ok) {
+            throw new Error("Failed to create listing");
+        }
 
-    // Close modal and reload
-    document.getElementById('sellModal').style.display = 'none';
-    document.getElementById('sellForm').reset();
-    
-    alert('Your listing has been posted successfully!');
-    loadListings();
-}
+        alert("Listing posted successfully!");
 
-// Display user listings
-function displayUserListings() {
-    const container = document.getElementById('myListings');
+        document.getElementById('sellModal').style.display = 'none';
 
-    if (userListings.length === 0) {
-        container.innerHTML = '<p>No listings yet. <a href="#" onclick="openSellModal(); return false;">Post your first item</a></p>';
-        return;
-    }
+        fetchListings(); // refresh data from backend
 
-    container.innerHTML = '';
-
-    userListings.forEach(item => {
-        const card = createListingCard(item);
-        container.appendChild(card);
-    });
-}
-
-// Save user listings to localStorage
-function saveUserListings() {
-    localStorage.setItem('userListings', JSON.stringify(userListings));
-}
-
-// Load user listings from localStorage
-function loadUserListings() {
-    const saved = localStorage.getItem('userListings');
-    if (saved) {
-        userListings = JSON.parse(saved);
+    } catch (err) {
+        console.error(err);
+        alert("Error posting listing");
     }
 }
-
