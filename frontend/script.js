@@ -1,4 +1,5 @@
 const API_BASE = "http://127.0.0.1:8000";
+const CURRENT_USER_ID = 2; // ⚠️ temporary until login is implemented
 
 let listings = [];
 
@@ -14,7 +15,6 @@ async function fetchListings() {
     try {
         const res = await fetch(`${API_BASE}/listings`);
         listings = await res.json();
-
         displayListings(listings);
     } catch (err) {
         console.error("Error fetching listings:", err);
@@ -55,7 +55,7 @@ function setupEventListeners() {
     });
 }
 
-// ---------------- DISPLAY ---------------- //
+// ---------------- DISPLAY MAIN LISTINGS ---------------- //
 
 function displayListings(itemsToDisplay) {
     const container = document.getElementById('listingsContainer');
@@ -82,15 +82,20 @@ function createListingCard(item) {
     card.onclick = () => viewListingDetails(item);
 
     card.innerHTML = `
-        <img src="${item.image_url || 'https://via.placeholder.com/300x200?text=No+Image'}" class="listing-image">
-        <div class="listing-content">
-            <h3 class="listing-title">${item.title}</h3>
-            <p class="listing-description">${item.description}</p>
-            <div class="listing-footer">
-                <div class="listing-price">$${item.price}</div>
-            </div>
+    <img src="${item.image_url || 'https://via.placeholder.com/300x200?text=No+Image'}" class="listing-image">
+    <div class="listing-content">
+        <h3 class="listing-title">${item.title}</h3>
+        <p class="listing-description">${item.description}</p>
+
+        <p class="listing-email">
+            ${item.user_email || 'No email'}
+        </p>
+
+        <div class="listing-footer">
+            <div class="listing-price">$${item.price}</div>
         </div>
-    `;
+    </div>
+`;
 
     return card;
 }
@@ -107,7 +112,6 @@ Description: ${item.description}
 
 function applyFilters() {
     const maxPrice = parseInt(document.getElementById('priceRange').value);
-
     const filtered = listings.filter(item => item.price <= maxPrice);
     displayListings(filtered);
 }
@@ -143,6 +147,70 @@ function openSellModal() {
 
 function openAccountModal() {
     document.getElementById('accountModal').style.display = 'block';
+    displayUserListings(); // 🔥 important
+}
+
+// ---------------- MY LISTINGS ---------------- //
+
+async function displayUserListings() {
+    const container = document.getElementById('myListings');
+
+    try {
+        const res = await fetch(`${API_BASE}/my-listings/${CURRENT_USER_ID}`);
+        const data = await res.json();
+
+        if (data.length === 0) {
+            container.innerHTML = '<p>No listings yet.</p>';
+            return;
+        }
+
+        container.innerHTML = '';
+
+        data.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'listing-card';
+
+            card.innerHTML = `
+                <img src="${item.image_url || 'https://via.placeholder.com/300x200'}">
+                <h3>${item.title}</h3>
+                <p>${item.description}</p>
+                <strong>$${item.price}</strong>
+                <button class="delete-btn" onclick="deleteListing(${item.listing_id})">
+                    Unlist Item
+                </button>
+            `;
+
+            container.appendChild(card);
+        });
+
+    } catch (err) {
+        console.error("Error loading user listings:", err);
+    }
+}
+
+// ---------------- DELETE LISTING ---------------- //
+
+async function deleteListing(id) {
+    if (!confirm("Are you sure you want to remove this item?")) return;
+
+    try {
+        const res = await fetch(`${API_BASE}/listings/${id}`, {
+            method: "DELETE"
+        });
+
+        if (!res.ok) {
+            throw new Error("Delete failed");
+        }
+
+        alert("Item removed");
+
+        displayUserListings();
+        fetchListings();
+
+    } catch (err) {
+        console.error("Error deleting:", err);
+        alert("Error deleting item");
+    }
 }
 
 // ---------------- POST LISTING ---------------- //
@@ -174,7 +242,7 @@ async function handleSellFormSubmit(e) {
 
         document.getElementById('sellModal').style.display = 'none';
 
-        fetchListings(); // refresh data from backend
+        fetchListings();
 
     } catch (err) {
         console.error(err);
